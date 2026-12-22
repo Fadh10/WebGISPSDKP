@@ -6,9 +6,9 @@
 // (dijamin RLS di database).
 // =========================================================================
 
-import * as db from "./db.js?v=3";
-import * as map from "./map.js?v=3";
-import { escapeHtml, friendlyError } from "./util.js?v=3";
+import * as db from "./db.js?v=4";
+import * as map from "./map.js?v=4";
+import { escapeHtml, friendlyError } from "./util.js?v=4";
 
 const $ = (id) => document.getElementById(id);
 let areas = [];          // daftar area (cache lokal admin)
@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", init);
 function init() {
   wireLogin();
   wireAreaForm();
+  wireImport();
   wirePengawasanForm();
 
   // Cek sesi yang sudah ada ( mis. setelah refresh )
@@ -229,6 +230,217 @@ function resetAreaForm() {
   $("a-geo").value = "";
   map.showPreview(null);
   setMsg("area-msg", "");
+}
+
+// -------------------------------------------------------------------------
+// IMPORT EXCEL (.xlsx)
+// -------------------------------------------------------------------------
+let importRows = [];   // hasil parse & validasi: {no, data, geom, errors, warnings, ok}
+
+function wireImport() {
+  $("btn-template").addEventListener("click", downloadTemplate);
+  $("x-file").addEventListener("change", handleXlsxFile);
+  $("btn-x-save").addEventListener("click", saveImportRows);
+  $("btn-x-cancel").addEventListener("click", resetImport);
+  $("x-all").addEventListener("change", (e) => {
+    document.querySelectorAll("#x-tbody input[type=checkbox]").forEach((cb) => {
+      if (!cb.disabled) cb.checked = e.target.checked;
+    });
+  });
+}
+
+// Unduh template .xlsx berisi header kolom + satu baris contoh.
+function downloadTemplate() {
+  if (typeof XLSX === "undefined") {
+    setMsg("x-msg", "Library Excel (XLSX) belum termuat — periksa koneksi internet.", true);
+    return;
+  }
+  const header = ["nama", "pelaku_usaha", "bidang", "jenis", "kategori",
+                  "provinsi", "wilayah", "status_pm", "geom"];
+  const sample = [
+    "[contoh] KKPRL Contoh (Lamongan)", "PT Contoh Bahari", "SDK",
+    "Kawasan Budidaya Laut", "Kawasan", "Jawa Timur", "Lamongan", "PMDN",
+    '{"type":"Polygon","coordinates":[[[112.40,-6.92],[112.45,-6.92],[112.45,-6.96],[112.40,-6.96],[112.40,-6.92]]]}'
+  ];
+  const ws = XLSX.utils.aoa_to_sheet([header, sample]);
+  ws["!cols"] = [
+    { wch: 42 }, { wch: 22 }, { wch: 8 }, { wch: 26 }, { wch: 14 },
+    { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 90 }
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Area");
+  XLSX.writeFile(wb, "template-import-area.xlsx");
+  setMsg("x-msg", "Template diunduh. Isi datanya (geom = GeoJSON sebagai teks), lalu unggah kembali.", false);
+}
+
+// Baca file Excel -> parse sheet pertama -> validasi -> pratinjau.
+function handleXlsxFile(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (typeof XLSX === "undefined") {
+    setMsg("x-msg", "Library Excel (XLSX) belum termuat — periksa koneksi internet.", true);
+    return;
+  }
+  setMsg("x-msg", "Membaca " + file.name + "…", false);
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const wb = XLSX.read(reader.result, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { defval: "", raw: false });
+      if (!raw.length) { setMsg("x-msg", "File tidak berisi baris data.", true); return; }
+      buildImportRows(raw);
+    } catch (err) {
+      setMsg("x-msg", "Gagal membaca file Excel: " + friendlyError(err), true);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Pemetaan header (tanpa spasi/huruf besar) ke kolom database.
+const IMPORT_FIELD_BY_KEY = {
+  nama: "nama", namaarea: "nama", namawilayah: "nama",
+  pelakuusaha: "pelaku_usaha", pelakubisnis: "pelaku_usaha",
+  bidang: "bidang", jenis: "jenis", kategori: "kategori",
+  provinsi: "provinsi", wilayah: "wilayah",
+  statuspm: "status_pm", statuspenanamanmodal: "status_pm",
+  geom: "geom", geojson: "geom", geometri: "geom", geometry: "geom"
+};
+
+function normImportKey(k) {
+  return String(k).toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function mapImportRow(raw) {
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const f = IMPORT_FIELD_BY_KEY[normImportKey(k)];
+    if (f) out[f] = v;
+  }
+  return out;
+}
+
+function buildImportRows(raw) {
+  const existingNames = new Set(areas.map((a) => String(a.nama).toLowerCase()));
+  const seen = new Set();
+  importRows = raw.map((r, i) => validateImportRow(mapImportRow(r), i, seen, existingNames));
+  renderImportPreview();
+}
+
+function validateImportRow(m, index, seenNames, existingNames) {
+  const errors = [];
+  const warnings = [];
+
+  const nama = String(m.nama || "").trim();
+  if (!nama) errors.push("nama wajib diisi");
+  else {
+    const key = nama.toLowerCase();
+    if (seenNames.has(key)) errors.push("nama duplikat di dalam file");
+    else seenNames.add(key);
+    if (existingNames.has(key)) warnings.push("nama sudah ada di database");
+  }
+
+  const bidang = String(m.bidang || "").trim().toUpperCase();
+  if (bidang !== "SDK" && bidang !== "SDP") errors.push("bidang harus SDK/SDP");
+
+  let geom = null;
+  const geomText = String(m.geom || "").trim();
+  if (!geomText) {
+    errors.push("geom wajib diisi (GeoJSON)");
+  } else {
+    try {
+      const parsed = parseGeoJSON(geomText);
+      const v = validateGeometry(parsed);
+      if (!v.ok) errors.push("geom: " + v.error);
+      else geom = parsed;
+    } catch (err) {
+      errors.push("geom bukan JSON valid");
+    }
+  }
+
+  return {
+    no: index + 1,
+    data: {
+      nama,
+      pelaku_usaha: String(m.pelaku_usaha || "").trim() || null,
+      bidang,
+      jenis: String(m.jenis || "").trim() || null,
+      kategori: String(m.kategori || "").trim() || null,
+      provinsi: String(m.provinsi || "").trim() || null,
+      wilayah: String(m.wilayah || "").trim() || null,
+      status_pm: String(m.status_pm || "").trim() || null
+    },
+    geom,
+    errors,
+    warnings,
+    ok: errors.length === 0
+  };
+}
+
+function renderImportPreview() {
+  const tbody = $("x-tbody");
+  tbody.innerHTML = importRows.map((r) => {
+    const status = r.ok
+      ? '<span class="ok-text">✔ Valid</span>' +
+        (r.warnings.length ? ' <span class="warn-text">⚠ ' + escapeHtml(r.warnings.join("; ")) + "</span>" : "")
+      : '<span class="error-text">✘ ' + escapeHtml(r.errors.join("; ")) + "</span>";
+    return '<tr class="' + (r.ok ? "row-ok" : "row-error") + '">' +
+      '<td><input type="checkbox" data-no="' + r.no + '"' + (r.ok ? " checked" : " disabled") +
+        ' aria-label="Pilih baris ' + r.no + '"></td>' +
+      "<td>" + r.no + "</td>" +
+      "<td>" + escapeHtml(r.data.nama || "(kosong)") + "</td>" +
+      "<td>" + escapeHtml(r.data.bidang || "-") + "</td>" +
+      "<td>" + escapeHtml(r.data.wilayah || "-") + "</td>" +
+      "<td>" + escapeHtml(r.geom ? r.geom.type : "-") + "</td>" +
+      "<td>" + status + "</td></tr>";
+  }).join("");
+
+  const okCount = importRows.filter((r) => r.ok).length;
+  $("x-count").textContent = okCount + " baris valid · " + (importRows.length - okCount) + " baris gagal";
+  $("x-preview-wrap").hidden = false;
+  setMsg("x-msg", "Terbaca " + importRows.length + " baris. Tinjau pratinjau, lalu tekan Simpan baris terpilih.", false);
+}
+
+// Simpan baris terpilih (valid) satu per satu ke tabel area.
+async function saveImportRows() {
+  const checked = [...document.querySelectorAll("#x-tbody input[type=checkbox]:checked")]
+    .map((cb) => parseInt(cb.dataset.no, 10));
+  if (!checked.length) { setMsg("x-msg", "Tidak ada baris yang dipilih.", true); return; }
+
+  const btn = $("btn-x-save");
+  btn.disabled = true;
+  let saved = 0;
+  const fails = [];
+  try {
+    for (let i = 0; i < checked.length; i++) {
+      const row = importRows.find((r) => r.no === checked[i]);
+      if (!row || !row.ok) continue;
+      setMsg("x-msg", "Menyimpan baris " + row.no + "… (" + (i + 1) + "/" + checked.length + ")", false);
+      try {
+        await db.upsertArea({ ...row.data, geom: row.geom });
+        saved++;
+      } catch (err) {
+        fails.push("baris " + row.no + ": " + friendlyError(err));
+      }
+    }
+    const summary = "Selesai. Berhasil menyimpan " + saved + " baris." +
+      (fails.length ? " Gagal " + fails.length + " — " + fails.join(" | ") : "");
+    const hasError = fails.length > 0 && saved === 0;
+    resetImport();
+    setMsg("x-msg", summary, hasError);
+    if (saved > 0) await loadAreas();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function resetImport() {
+  importRows = [];
+  $("x-file").value = "";
+  $("x-all").checked = true;
+  $("x-tbody").innerHTML = "";
+  $("x-preview-wrap").hidden = true;
+  setMsg("x-msg", "");
 }
 
 // -------------------------------------------------------------------------
