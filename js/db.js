@@ -5,7 +5,7 @@
 // =========================================================================
 
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=4";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=5";
 
 // Buat satu instance client Supabase untuk seluruh aplikasi.
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

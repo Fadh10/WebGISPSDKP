@@ -6,9 +6,9 @@
 // (dijamin RLS di database).
 // =========================================================================
 
-import * as db from "./db.js?v=4";
-import * as map from "./map.js?v=4";
-import { escapeHtml, friendlyError } from "./util.js?v=4";
+import * as db from "./db.js?v=5";
+import * as map from "./map.js?v=5";
+import { escapeHtml, friendlyError } from "./util.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 let areas = [];          // daftar area (cache lokal admin)
