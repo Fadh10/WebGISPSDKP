@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="./css/style.css?v=3">
+  <link rel="stylesheet" href="./css/style.css?v=4">
 </head>
 <body>
   <a class="skip-link" href="#area-form">Lewati ke form</a>
@@ -109,6 +109,44 @@
         </form>
       </section>
 
+      <!-- Import Excel -->
+      <section class="card" aria-label="Import data Excel">
+        <h2>Import Data Excel (.xlsx)</h2>
+        <p class="hint">Unduh template, isi datanya di Excel/Google Sheets (kolom <b>geom</b> berisi GeoJSON sebagai teks JSON), lalu unggah kembali. Setiap baris divalidasi lebih dulu — hanya baris valid yang bisa disimpan.</p>
+        <div class="btn-row">
+          <button id="btn-template" class="btn" type="button">Unduh template</button>
+          <label class="btn btn-primary" for="x-file">Pilih file .xlsx</label>
+          <input id="x-file" type="file" accept=".xlsx,.xls" hidden>
+        </div>
+        <p id="x-msg" class="form-msg" role="status"></p>
+        <div id="x-preview-wrap" hidden>
+          <div class="import-tools">
+            <label><input type="checkbox" id="x-all" checked> Pilih semua baris valid</label>
+            <span id="x-count" class="import-count"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="x-table">
+              <thead>
+                <tr>
+                  <th scope="col">Simpan</th>
+                  <th scope="col">No.</th>
+                  <th scope="col">Nama</th>
+                  <th scope="col">Bidang</th>
+                  <th scope="col">Wilayah</th>
+                  <th scope="col">Geometri</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="x-tbody"></tbody>
+            </table>
+          </div>
+          <div class="btn-row">
+            <button id="btn-x-save" class="btn btn-primary" type="button">Simpan baris terpilih</button>
+            <button id="btn-x-cancel" class="btn" type="button">Batal</button>
+          </div>
+        </div>
+      </section>
+
       <!-- Form pengawasan -->
       <section class="card" aria-label="Form pengawasan">
         <h2>Catat Pengawasan</h2>
@@ -151,6 +189,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="./js/admin.js?v=3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script type="module" src="./js/admin.js?v=4"></script>
 </body>
 </html>

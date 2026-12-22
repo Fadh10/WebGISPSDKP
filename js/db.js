@@ -5,7 +5,7 @@
 // =========================================================================
 
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=3";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=4";
 
 // Buat satu instance client Supabase untuk seluruh aplikasi.
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -45,6 +45,17 @@ export async function getPengawasan() {
   const { data, error } = await supabase
     .from("pengawasan")
     .select("*")
+    .order("tahun", { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+// Catatan pengawasan satu area tertentu (untuk cek duplikat tahun di admin).
+export async function getPengawasanByArea(areaId) {
+  const { data, error } = await supabase
+    .from("pengawasan")
+    .select("*")
+    .eq("area_id", areaId)
     .order("tahun", { ascending: false });
   if (error) throw error;
   return data || [];

@@ -261,3 +261,33 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Import Excel ---------- */
+.hint { font-size: 13px; color: #55607a; margin: 6px 0 12px; line-height: 1.55; }
+label.btn { cursor: pointer; }
+.import-tools {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  font-size: 13px; color: #14263b; margin-top: 14px;
+}
+.import-tools label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.import-count { color: #55607a; }
+.table-wrap {
+  overflow-x: auto; margin-top: 10px;
+  border: 1px solid #d8e0ea; border-radius: 10px; background: #fff;
+}
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th, .data-table td {
+  border-bottom: 1px solid #e6ecf4; padding: 7px 9px;
+  text-align: left; vertical-align: top;
+}
+.data-table th {
+  background: #eef3f9; font-weight: 600; white-space: nowrap;
+  position: sticky; top: 0;
+}
+.data-table tr:last-child td { border-bottom: 0; }
+.data-table tr.row-error td { background: #fdefef; }
+.data-table tr.row-ok td { background: #f3faf6; }
+.data-table td input[type="checkbox"] { width: 17px; height: 17px; cursor: pointer; }
+.ok-text { color: #2e9e5b; font-weight: 600; }
+.error-text { color: #d64545; font-weight: 600; }
+.warn-text { color: #b7791f; }
