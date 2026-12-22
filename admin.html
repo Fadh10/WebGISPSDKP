@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin — Peta Pengawasan</title>
+  <meta name="description" content="Halaman admin untuk menambah area dan mencatat pengawasan KKPRL.">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#102b46">
+  <link rel="icon" href="./icons/icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="./css/style.css?v=3">
+</head>
+<body>
+  <a class="skip-link" href="#area-form">Lewati ke form</a>
+
+  <header class="app-header">
+    <div class="brand">
+      <h1>PETA PENGAWASAN</h1>
+      <p class="sub">Admin · Kelola area &amp; pengawasan</p>
+    </div>
+    <div class="header-actions">
+      <a href="./index.html" class="btn">Lihat peta publik</a>
+      <button id="btn-logout" class="btn btn-primary" type="button" hidden>Keluar</button>
+    </div>
+  </header>
+
+  <main class="admin-layout">
+    <!-- LOGIN -->
+    <section id="login-view" class="card login-card" aria-label="Login admin">
+      <h2>Masuk admin</h2>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="login-password">Kata sandi</label>
+          <input id="login-password" type="password" autocomplete="current-password" required>
+        </div>
+        <p id="login-error" class="form-msg" role="alert"></p>
+        <button class="btn btn-primary" type="submit">Masuk</button>
+      </form>
+    </section>
+
+    <!-- ADMIN -->
+    <div id="admin-view" hidden>
+      <!-- Form area -->
+      <section class="card" aria-label="Form area">
+        <h2>Tambah / Edit Area</h2>
+        <form id="area-form" class="grid-form">
+          <input type="hidden" id="a-id">
+          <div class="field">
+            <label for="a-nama">Nama area *</label>
+            <input id="a-nama" type="text" required>
+          </div>
+          <div class="field">
+            <label for="a-pelaku">Pelaku usaha</label>
+            <input id="a-pelaku" type="text">
+          </div>
+          <div class="field">
+            <label for="a-bidang">Bidang *</label>
+            <select id="a-bidang">
+              <option value="SDK">SDK</option>
+              <option value="SDP">SDP</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="a-jenis">Jenis</label>
+            <input id="a-jenis" type="text">
+          </div>
+          <div class="field">
+            <label for="a-kategori">Kategori</label>
+            <input id="a-kategori" type="text">
+          </div>
+          <div class="field">
+            <label for="a-provinsi">Provinsi</label>
+            <input id="a-provinsi" type="text">
+          </div>
+          <div class="field">
+            <label for="a-wilayah">Wilayah</label>
+            <input id="a-wilayah" type="text">
+          </div>
+          <div class="field">
+            <label for="a-statuspm">Status penanaman modal</label>
+            <input id="a-statuspm" type="text" placeholder="PMA / PMDN">
+          </div>
+          <div class="field field-full">
+            <label for="a-file">Unggah file GeoJSON (Polygon / LineString / Point)</label>
+            <input id="a-file" type="file" accept=".json,.geojson,application/geo+json,application/json">
+          </div>
+          <div class="field field-full">
+            <label for="a-geo">Geometri GeoJSON</label>
+            <textarea id="a-geo" rows="5" placeholder='{"type":"Polygon","coordinates":[[[...]]]}'></textarea>
+          </div>
+          <div class="field field-full">
+            <label>Pratinjau</label>
+            <div id="map-preview" class="mini-map" aria-label="Pratinjau peta geometri"></div>
+          </div>
+          <p id="area-msg" class="form-msg field-full" role="status"></p>
+          <div class="field-full btn-row">
+            <button class="btn btn-primary" type="submit">Simpan area</button>
+            <button id="btn-cancel-area" class="btn" type="button">Batal</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Form pengawasan -->
+      <section class="card" aria-label="Form pengawasan">
+        <h2>Catat Pengawasan</h2>
+        <form id="pengawasan-form" class="grid-form">
+          <div class="field">
+            <label for="p-area">Area *</label>
+            <select id="p-area" required></select>
+          </div>
+          <div class="field">
+            <label for="p-tahun">Tahun *</label>
+            <select id="p-tahun" required></select>
+          </div>
+          <div class="field">
+            <label for="p-tanggal">Tanggal</label>
+            <input id="p-tanggal" type="date">
+          </div>
+          <div class="field">
+            <label for="p-petugas">Petugas</label>
+            <input id="p-petugas" type="text">
+          </div>
+          <div class="field field-full">
+            <label for="p-catatan">Catatan</label>
+            <textarea id="p-catatan" rows="3"></textarea>
+          </div>
+          <p id="pengawasan-msg" class="form-msg field-full" role="status"></p>
+          <div class="field-full btn-row">
+            <button class="btn btn-primary" type="submit">Simpan pengawasan</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Daftar area -->
+      <section class="card" aria-label="Daftar area">
+        <h2>Daftar Area</h2>
+        <ul id="area-list" class="admin-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="./js/admin.js?v=3"></script>
+</body>
+</html>

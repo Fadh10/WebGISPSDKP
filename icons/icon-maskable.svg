@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Versi maskable: latar penuh (tanpa sudut membulat) dan konten berada di
+  tengah (safe zone ~40%) agar tidak terpotong saat dipasang sebagai ikon
+  layar utama. Konversi:
+    convert -background "#102b46" icons/icon-maskable.svg -resize 512x512 icons/icon-512.png
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#102b46"/>
+  <g stroke="#ffffff" stroke-width="14" fill="none" opacity="0.92" stroke-linejoin="round">
+    <path d="M128 200 L256 156 L384 200 L384 312 L256 356 L128 312 Z"/>
+    <path d="M128 200 L256 244 L384 200"/>
+    <path d="M256 244 L256 356"/>
+  </g>
+  <circle cx="256" cy="256" r="36" fill="#2e9e5b" stroke="#ffffff" stroke-width="9"/>
+  <circle cx="256" cy="256" r="13" fill="#ffffff"/>
+</svg>
