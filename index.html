@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Peta Pengawasan — KKPRL Pesisir Utara Jawa Timur & Madura</title>
+  <meta name="description" content="WebGIS pemantauan status pengawasan area pemanfaatan ruang laut (KKPRL) di pesisir utara Jawa Timur dan Madura.">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#102b46">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Leaflet 1.9 (CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="./css/style.css?v=3">
+</head>
+<body>
+  <a class="skip-link" href="#map">Lewati ke peta</a>
+
+  <header class="app-header">
+    <div class="brand">
+      <h1>PETA PENGAWASAN</h1>
+      <p class="sub" id="sub-instansi">[Instansi] · Pengawasan Kelautan dan Perikanan</p>
+    </div>
+    <div class="header-actions">
+      <span id="online-indicator" class="indicator online">● Online</span>
+      <span id="data-updated" class="muted">Data per: -</span>
+      <button id="btn-install" class="btn" hidden>Pasang aplikasi</button>
+      <a href="./admin.html" class="btn btn-primary">Masuk admin</a>
+    </div>
+  </header>
+
+  <!-- Strip mode offline -->
+  <div id="offline-strip" class="offline-strip" role="status" hidden></div>
+
+  <main class="layout">
+    <!-- INFO: filter (sidebar desktop, tab Info mobile) -->
+    <aside class="sidebar pane" id="pane-info" data-view="info" aria-label="Filter dan glosarium">
+      <div class="card filter">
+        <h2>Filter</h2>
+        <div class="field">
+          <label for="f-search">Pencarian</label>
+          <input id="f-search" type="search" placeholder="nama, wilayah, jenis, pelaku usaha">
+        </div>
+        <div class="field">
+          <label for="f-bidang">Bidang</label>
+          <select id="f-bidang"><option>Semua</option><option>SDK</option><option>SDP</option></select>
+        </div>
+        <div class="field">
+          <label for="f-tahun">Tahun acuan</label>
+          <select id="f-tahun"></select>
+        </div>
+        <div class="field">
+          <label for="f-status">Status</label>
+          <select id="f-status">
+            <option value="Semua">Semua</option>
+            <option value="sudah">Sudah diawasi tahun ini</option>
+            <option value="belum">Belum diawasi tahun ini</option>
+            <option value="belum_pernah">Belum pernah diawasi</option>
+          </select>
+        </div>
+        <div class="field"><label for="f-wilayah">Wilayah</label><select id="f-wilayah"></select></div>
+        <div class="field"><label for="f-jenis">Jenis</label><select id="f-jenis"></select></div>
+        <div class="field"><label for="f-kategori">Kategori</label><select id="f-kategori"></select></div>
+        <div class="field"><label for="f-provinsi">Provinsi</label><select id="f-provinsi"></select></div>
+        <div class="field"><label for="f-statuspm">Status penanaman modal</label><select id="f-statuspm"></select></div>
+
+        <p class="help">Belum pernah = tidak ada catatan pengawasan sampai tahun yang dipilih.</p>
+
+        <div class="btn-row">
+          <button id="btn-reset" class="btn" type="button">Reset filter</button>
+          <button id="btn-export" class="btn btn-primary" type="button">Ekspor CSV</button>
+        </div>
+
+        <details class="glossary">
+          <summary>Glosarium</summary>
+          <dl>
+            <dt>KKPRL</dt><dd>Kawasan Konservasi Perairan dan Kawasan Perlindungan Laut.</dd>
+            <dt>SDK</dt><dd>Serta Data Keruangan (pemanfaatan ruang laut).</dd>
+            <dt>SDP</dt><dd>Serta Data Pesisir dan Pulau-Pulau Kecil.</dd>
+          </dl>
+        </details>
+      </div>
+    </aside>
+
+    <!-- RINGKASAN (desktop kolom kanan atas, tab Info mobile) -->
+    <section class="summary pane" id="pane-summary" data-view="info" aria-label="Ringkasan">
+      <div class="card stat"><div class="stat-num" id="stat-total">0</div><div class="stat-label">Area (filter)</div></div>
+      <div class="card stat"><div class="stat-num" id="stat-sudah">0</div><div class="stat-label">Sudah diawasi</div></div>
+      <div class="card stat"><div class="stat-num" id="stat-belum">0</div><div class="stat-label">Belum diawasi</div></div>
+    </section>
+
+    <!-- PETA -->
+    <section class="pane active" id="pane-peta" data-view="peta" aria-label="Peta pengawasan">
+      <div class="map-wrap">
+        <div id="map" role="application" aria-label="Peta pengawasan area pesisir"></div>
+        <div class="map-tools">
+          <button id="btn-location" class="btn" type="button">Lokasi saya</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DAFTAR + DETAIL -->
+    <section class="pane" id="pane-daftar" data-view="daftar" aria-label="Daftar dan detail area">
+      <div id="detail" class="detail">
+        <p class="detail-hint">Pilih area pada peta atau daftar untuk melihat detail.</p>
+      </div>
+      <div class="card list-card">
+        <h2>Daftar area</h2>
+        <ul id="list" class="area-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navigasi bawah (mobile) -->
+  <nav class="bottom-nav" aria-label="Navigasi utama">
+    <button type="button" data-view="peta" class="active">Peta</button>
+    <button type="button" data-view="daftar">Daftar</button>
+    <button type="button" data-view="info">Info</button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="loading" class="loading" role="status" hidden>Memuat data…</div>
+  <div id="error" class="error" role="alert" hidden>
+    <p id="error-msg"></p>
+    <button id="btn-retry" class="btn" type="button">Coba lagi</button>
+  </div>
+
+  <!-- Leaflet JS (global L) -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="./js/app.js?v=3"></script>
+</body>
+</html>

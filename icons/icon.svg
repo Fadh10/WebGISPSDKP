@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sumber ikon Peta Pengawasan (SVG).
+  Konversi ke PNG (192 & 512 px) dilakukan dengan ImageMagick:
+    convert -background none icons/icon.svg -resize 192x192 icons/icon-192.png
+    convert -background none icons/icon.svg -resize 512x512 icons/icon-512.png
+  Atau lewat alat lain (Inkscape, ekport Figma, atau
+  https://cloudconvert.com/svg-to-png). Untuk maskable, gunakan
+  icon-maskable.svg (latar penuh, konten di tengah / safe zone 40%).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#102b46"/>
+  <!-- peta / kubus grid -->
+  <g stroke="#ffffff" stroke-width="14" fill="none" opacity="0.92" stroke-linejoin="round">
+    <path d="M96 168 L256 112 L416 168 L416 344 L256 400 L96 344 Z"/>
+    <path d="M96 168 L256 224 L416 168"/>
+    <path d="M256 224 L256 400"/>
+  </g>
+  <!-- titik lokasi (status sudah diawasi) -->
+  <circle cx="256" cy="240" r="42" fill="#2e9e5b" stroke="#ffffff" stroke-width="10"/>
+  <circle cx="256" cy="240" r="15" fill="#ffffff"/>
+</svg>
