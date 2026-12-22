@@ -5,7 +5,7 @@
 // Menggunakan objek global `L` dari Leaflet (di-load lewat <script> CDN).
 // =========================================================================
 
-import { escapeHtml, statusMeta } from "./util.js?v=4";
+import { escapeHtml, statusMeta } from "./util.js?v=5";
 
 const OSM_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -13,6 +13,8 @@ const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenS
 let mainMap = null;            // peta utama (halaman publik)
 let layerGroup = null;         // grup layer area
 let layerById = new Map();     // id area -> layer Leaflet
+let myLocationMarker = null;   // penanda "lokasi saya" (agar tidak menumpuk)
+let myAccuracyCircle = null;   // lingkaran akurasi GPS (meter)
 
 // Inisialisasi peta utama. Mengembalikan objek map Leaflet.
 export function initMap(containerId) {
@@ -151,7 +153,8 @@ export function fitToResults() {
   }
 }
 
-// Tombol "Lokasi saya": geolocation lalu zoom + penanda.
+// Tombol "Lokasi saya": geolokasi PRESISI (GPS) lalu zoom + penanda +
+// lingkaran akurasi (radius = coords.accuracy meter) agar ketepatan terlihat.
 export function goToMyLocation(onError) {
   if (!navigator.geolocation) {
     if (onError) onError("Perangkat tidak mendukung geolokasi.");
@@ -159,15 +162,45 @@ export function goToMyLocation(onError) {
   }
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      const { latitude, longitude } = pos.coords;
+      const { latitude, longitude, accuracy } = pos.coords;
       if (!mainMap) return;
-      mainMap.setView([latitude, longitude], 13);
-      L.circleMarker([latitude, longitude], {
+
+      // Bersihkan penanda/lingkaran sebelumnya (tekan berulang tidak menumpuk)
+      if (myLocationMarker) { mainMap.removeLayer(myLocationMarker); myLocationMarker = null; }
+      if (myAccuracyCircle) { mainMap.removeLayer(myAccuracyCircle); myAccuracyCircle = null; }
+
+      // Lingkaran akurasi: seberapa besar toleransi titik (dalam meter)
+      if (typeof accuracy === "number" && accuracy > 0) {
+        myAccuracyCircle = L.circle([latitude, longitude], {
+          radius: accuracy,
+          color: "#102b46", weight: 1, fillColor: "#102b46", fillOpacity: 0.12
+        }).addTo(mainMap);
+      }
+
+      myLocationMarker = L.circleMarker([latitude, longitude], {
         radius: 9, color: "#102b46", weight: 3, fillColor: "#102b46", fillOpacity: 0.9
-      }).addTo(mainMap).bindPopup("Lokasi Anda saat ini").openPopup();
+      }).addTo(mainMap);
+      myLocationMarker.bindPopup(
+        "Lokasi Anda saat ini" +
+        (typeof accuracy === "number" ? " (± " + formatAccuracy(accuracy) + ")" : "")
+      ).openPopup();
+
+      // Zoom menyesuaikan ketepatan: makin presisi, makin dekat
+      const z = typeof accuracy === "number"
+        ? (accuracy <= 50 ? 16 : accuracy <= 300 ? 14 : 13)
+        : 13;
+      mainMap.setView([latitude, longitude], z);
     },
-    (err) => { if (onError) onError("Tidak dapat mengambil lokasi: " + err.message); }
+    (err) => { if (onError) onError("Tidak dapat mengambil lokasi: " + err.message); },
+    // Opsi wajib: paksa GPS (bukan WiFi/IP), tunggu maks 10 dtk, tanpa cache lama
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
   );
+}
+
+// Format nilai akurasi: meter (< 1 km) atau kilometer.
+function formatAccuracy(m) {
+  if (m < 1000) return Math.round(m) + " m";
+  return (m / 1000).toFixed(1) + " km";
 }
 
 // -------------------------------------------------------------------------
