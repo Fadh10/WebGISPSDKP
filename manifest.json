@@ -1,7 +1,7 @@
 {
-  "name": "Peta Pengawasan — KKPRL Jatim & Madura",
+  "name": "Peta Pengawasan — Pangkalan Pengawasan Sumber Daya Kelautan dan Perikanan Kelas III Pati",
   "short_name": "PetaAwasi",
-  "description": "WebGIS pemantauan status pengawasan area pemanfaatan ruang laut (KKPRL) di pesisir utara Jawa Timur dan Madura.",
+  "description": "WebGIS pemantauan status pengawasan Pangkalan Pengawasan Sumber Daya Kelautan dan Perikanan Kelas III Pati.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
