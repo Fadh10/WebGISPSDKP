@@ -97,6 +97,8 @@ git push origin main
 4. **Import Excel**: klik **Unduh template** → isi kolom `bujur` & `lintang` di Excel
    → unggah kembali → tinjau pratinjau (hijau/merah) → **Simpan baris terpilih**.
 5. **Catat pengawasan**: pilih area, tahun, tanggal, petugas, catatan → **Simpan pengawasan**
+   (atau **Import Excel pengawasan** di kartu yang sama: `nama_area`, `tahun`,
+   `tanggal`, `petugas`, `catatan` — area harus sudah terdaftar).
    (satu area hanya boleh satu catatan per tahun; duplikat akan diberi peringatan).
 6. **Edit/Hapus**: lewat daftar area (hapus meminta konfirmasi).
 

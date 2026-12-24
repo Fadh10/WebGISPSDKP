@@ -7,7 +7,7 @@
 // Cache lama dihapus saat activate.
 // =========================================================================
 
-const CACHE = "petapengawasan-v5";
+const CACHE = "petapengawasan-v6";
 
 // App shell lokal (path relatif agar cocok dengan GitHub Pages sub-path)
 const APP_SHELL = [

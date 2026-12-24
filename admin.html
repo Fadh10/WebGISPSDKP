@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="./css/style.css?v=6">
+  <link rel="stylesheet" href="./css/style.css?v=7">
 </head>
 <body>
   <a class="skip-link" href="#area-form">Lewati ke form</a>
@@ -187,6 +187,44 @@
             <button class="btn btn-primary" type="submit">Simpan pengawasan</button>
           </div>
         </form>
+
+        <!-- Import Excel pengawasan -->
+        <div class="peng-import">
+          <h3>Import Excel pengawasan (.xlsx)</h3>
+          <p class="hint">Kolom template: <b>nama_area</b> (harus sudah ada di daftar area), <b>tahun</b>, <b>tanggal</b> (YYYY-MM-DD, opsional), <b>petugas</b>, <b>catatan</b>. Satu catatan per area per tahun.</p>
+          <div class="btn-row">
+            <button id="px-template" class="btn" type="button">Unduh template pengawasan</button>
+            <label class="btn btn-primary" for="px-file">Pilih file .xlsx</label>
+            <input id="px-file" type="file" accept=".xlsx,.xls" hidden>
+          </div>
+          <p id="px-msg" class="form-msg" role="status"></p>
+          <div id="px-preview-wrap" hidden>
+            <div class="import-tools">
+              <label><input type="checkbox" id="px-all" checked> Pilih semua baris valid</label>
+              <span id="px-count" class="import-count"></span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="px-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Simpan</th>
+                    <th scope="col">No.</th>
+                    <th scope="col">Area</th>
+                    <th scope="col">Tahun</th>
+                    <th scope="col">Tanggal</th>
+                    <th scope="col">Petugas</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="px-tbody"></tbody>
+              </table>
+            </div>
+            <div class="btn-row">
+              <button id="px-save" class="btn btn-primary" type="button">Simpan baris terpilih</button>
+              <button id="px-cancel" class="btn" type="button">Batal</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- Daftar area -->
@@ -201,6 +239,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module" src="./js/admin.js?v=6"></script>
+  <script type="module" src="./js/admin.js?v=7"></script>
 </body>
 </html>
