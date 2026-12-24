@@ -270,6 +270,8 @@ details.advanced summary {
 }
 details.advanced summary:hover { color: #102b46; }
 details.advanced .field { margin-top: 8px; }
+.peng-import { border-top: 1px dashed #d8e0ea; margin-top: 18px; padding-top: 6px; }
+.peng-import h3 { font-size: 15px; margin: 10px 0 4px; }
 .hint { font-size: 13px; color: #55607a; margin: 6px 0 12px; line-height: 1.55; }
 label.btn { cursor: pointer; }
 .import-tools {

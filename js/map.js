@@ -5,7 +5,7 @@
 // Menggunakan objek global `L` dari Leaflet (di-load lewat <script> CDN).
 // =========================================================================
 
-import { escapeHtml, statusMeta } from "./util.js?v=6";
+import { escapeHtml, statusMeta } from "./util.js?v=7";
 
 const OSM_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';

@@ -6,9 +6,9 @@
 // (dijamin RLS di database).
 // =========================================================================
 
-import * as db from "./db.js?v=6";
-import * as map from "./map.js?v=6";
-import { escapeHtml, friendlyError } from "./util.js?v=6";
+import * as db from "./db.js?v=7";
+import * as map from "./map.js?v=7";
+import { escapeHtml, friendlyError } from "./util.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 let areas = [];          // daftar area (cache lokal admin)
@@ -22,6 +22,7 @@ function init() {
   wireAreaForm();
   wireImport();
   wirePengawasanForm();
+  wirePengImport();
 
   // Cek sesi yang sudah ada ( mis. setelah refresh )
   db.getSession().then((session) => {
@@ -559,6 +560,232 @@ function fillYearOptions() {
   const sel = $("p-tahun");
   const y = new Date().getFullYear();
   sel.innerHTML = [y, y - 1, y - 2].map((yy) => '<option value="' + yy + '">' + yy + "</option>").join("");
+}
+
+// -------------------------------------------------------------------------
+// IMPORT EXCEL PENGAWASAN (.xlsx)
+// -------------------------------------------------------------------------
+let pengImportRows = [];   // {no, areaId, areaNama, tahun, tanggal, petugas, catatan, errors, ok}
+
+function wirePengImport() {
+  $("px-template").addEventListener("click", downloadPengTemplate);
+  $("px-file").addEventListener("change", handlePengXlsxFile);
+  $("px-save").addEventListener("click", savePengImportRows);
+  $("px-cancel").addEventListener("click", resetPengImport);
+  $("px-all").addEventListener("change", (e) => {
+    document.querySelectorAll("#px-tbody input[type=checkbox]").forEach((cb) => {
+      if (!cb.disabled) cb.checked = e.target.checked;
+    });
+  });
+}
+
+// Template .xlsx: nama_area, tahun, tanggal, petugas, catatan.
+function downloadPengTemplate() {
+  if (typeof XLSX === "undefined") {
+    setMsg("px-msg", "Library Excel (XLSX) belum termuat — periksa koneksi internet.", true);
+    return;
+  }
+  const header = ["nama_area", "tahun", "tanggal", "petugas", "catatan"];
+  const sample = [
+    "[contoh] KKPRL Tambak Lorok (Lamongan)", 2026, "2026-05-20",
+    "Petugas A", "Pemantauan rutin: luas sesuai izin."
+  ];
+  const ws = XLSX.utils.aoa_to_sheet([header, sample]);
+  ws["!cols"] = [{ wch: 44 }, { wch: 8 }, { wch: 14 }, { wch: 16 }, { wch: 50 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Pengawasan");
+  XLSX.writeFile(wb, "template-import-pengawasan.xlsx");
+  setMsg("px-msg", "Template pengawasan diunduh. Isi lalu unggah kembali.", false);
+}
+
+const PENG_FIELD_BY_KEY = {
+  namaarea: "nama_area", nama: "nama_area", area: "nama_area", lokasi: "nama_area",
+  tahun: "tahun", year: "tahun",
+  tanggal: "tanggal", tgl: "tanggal", date: "tanggal",
+  petugas: "petugas", officer: "petugas",
+  catatan: "catatan", keterangan: "catatan", note: "catatan", notes: "catatan"
+};
+
+function handlePengXlsxFile(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (typeof XLSX === "undefined") {
+    setMsg("px-msg", "Library Excel (XLSX) belum termuat — periksa koneksi internet.", true);
+    return;
+  }
+  setMsg("px-msg", "Membaca " + file.name + "…", false);
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const wb = XLSX.read(reader.result, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { defval: "", raw: false });
+      if (!raw.length) { setMsg("px-msg", "File tidak berisi baris data.", true); return; }
+      await buildPengImportRows(raw);
+    } catch (err) {
+      setMsg("px-msg", "Gagal membaca file Excel: " + friendlyError(err), true);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Parse tanggal fleksibel -> ISO (YYYY-MM-DD), "" bila kosong, false bila invalid.
+function parseTanggalExcel(v) {
+  const s = String(v == null ? "" : v).trim();
+  if (!s) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);            // YYYY-MM-DD
+  if (m) return m[1] + "-" + pad(m[2]) + "-" + pad(m[3]);
+  m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);    // DD/MM/YYYY (atau DD-MM-YYYY)
+  if (m) return m[3] + "-" + pad(m[2]) + "-" + pad(m[1]);
+  if (/^\d{5}$/.test(s)) {                                     // nomor seri Excel
+    const d = new Date(Date.UTC(1899, 11, 30) + parseInt(s, 10) * 86400000);
+    return isNaN(d.getTime()) ? false : d.toISOString().slice(0, 10);
+  }
+  return false;
+}
+
+async function buildPengImportRows(raw) {
+  if (!areas.length) {
+    setMsg("px-msg", "Belum ada area — tambah area dulu sebelum import pengawasan.", true);
+    return;
+  }
+  let existingKeys;
+  try {
+    const peng = await db.getPengawasan();
+    existingKeys = new Set(peng.map((r) => r.area_id + "|" + r.tahun));
+  } catch (err) {
+    setMsg("px-msg", "Gagal memeriksa data pengawasan: " + friendlyError(err), true);
+    return;
+  }
+  const areaByName = new Map(areas.map((a) => [String(a.nama).toLowerCase(), a]));
+  const seenKeys = new Set();
+  pengImportRows = raw.map((r, i) => validatePengImportRow(mapPengRow(r), i, seenKeys, existingKeys, areaByName));
+  renderPengImportPreview();
+}
+
+function mapPengRow(raw) {
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const f = PENG_FIELD_BY_KEY[normImportKey(k)];
+    if (f) out[f] = v;
+  }
+  return out;
+}
+
+function validatePengImportRow(m, index, seenKeys, existingKeys, areaByName) {
+  const errors = [];
+
+  const areaNama = String(m.nama_area || "").trim();
+  let areaId = null;
+  if (!areaNama) {
+    errors.push("nama_area wajib diisi");
+  } else {
+    const hit = areaByName.get(areaNama.toLowerCase());
+    if (!hit) errors.push("area \"" + areaNama + "\" tidak ditemukan di daftar area");
+    else areaId = hit.id;
+  }
+
+  const tahunText = String(m.tahun == null ? "" : m.tahun).trim();
+  let tahun = null;
+  if (!tahunText) {
+    errors.push("tahun wajib diisi");
+  } else {
+    const y = Number(tahunText);
+    if (!Number.isInteger(y) || y < 1900 || y > 2100) errors.push("tahun harus angka bulat 1900–2100");
+    else tahun = y;
+  }
+
+  const tanggal = parseTanggalExcel(m.tanggal);
+  if (tanggal === false) errors.push("tanggal tidak valid (pakai YYYY-MM-DD atau DD/MM/YYYY)");
+
+  if (areaId !== null && tahun !== null) {
+    const key = areaId + "|" + tahun;
+    if (seenKeys.has(key)) errors.push("duplikat di dalam file (area + tahun sama)");
+    else seenKeys.add(key);
+    if (existingKeys.has(key)) errors.push("sudah ada catatan pengawasan tahun " + tahun + " untuk area ini");
+  }
+
+  return {
+    no: index + 1,
+    areaId,
+    areaNama: areaNama || "(kosong)",
+    tahun,
+    tanggal,
+    petugas: String(m.petugas || "").trim() || null,
+    catatan: String(m.catatan || "").trim() || null,
+    errors,
+    ok: errors.length === 0
+  };
+}
+
+function renderPengImportPreview() {
+  const tbody = $("px-tbody");
+  tbody.innerHTML = pengImportRows.map((r) => {
+    const status = r.ok
+      ? '<span class="ok-text">✔ Valid</span>'
+      : '<span class="error-text">✘ ' + escapeHtml(r.errors.join("; ")) + "</span>";
+    return '<tr class="' + (r.ok ? "row-ok" : "row-error") + '">' +
+      '<td><input type="checkbox" data-no="' + r.no + '"' + (r.ok ? " checked" : " disabled") +
+        ' aria-label="Pilih baris ' + r.no + '"></td>' +
+      "<td>" + r.no + "</td>" +
+      "<td>" + escapeHtml(r.areaNama) + "</td>" +
+      "<td>" + escapeHtml(r.tahun != null ? String(r.tahun) : "-") + "</td>" +
+      "<td>" + escapeHtml(r.tanggal || "-") + "</td>" +
+      "<td>" + escapeHtml(r.petugas || "-") + "</td>" +
+      "<td>" + status + "</td></tr>";
+  }).join("");
+
+  const okCount = pengImportRows.filter((r) => r.ok).length;
+  $("px-count").textContent = okCount + " baris valid · " + (pengImportRows.length - okCount) + " baris gagal";
+  $("px-preview-wrap").hidden = false;
+  setMsg("px-msg", "Terbaca " + pengImportRows.length + " baris. Tinjau pratinjau, lalu tekan Simpan baris terpilih.", false);
+}
+
+async function savePengImportRows() {
+  const checked = [...document.querySelectorAll("#px-tbody input[type=checkbox]:checked")]
+    .map((cb) => parseInt(cb.dataset.no, 10));
+  if (!checked.length) { setMsg("px-msg", "Tidak ada baris yang dipilih.", true); return; }
+
+  const btn = $("px-save");
+  btn.disabled = true;
+  let saved = 0;
+  const fails = [];
+  try {
+    for (let i = 0; i < checked.length; i++) {
+      const row = pengImportRows.find((r) => r.no === checked[i]);
+      if (!row || !row.ok) continue;
+      setMsg("px-msg", "Menyimpan baris " + row.no + "… (" + (i + 1) + "/" + checked.length + ")", false);
+      try {
+        await db.upsertPengawasan({
+          area_id: row.areaId,
+          tahun: row.tahun,
+          tanggal: row.tanggal || null,
+          petugas: row.petugas,
+          catatan: row.catatan
+        });
+        saved++;
+      } catch (err) {
+        fails.push("baris " + row.no + ": " + friendlyError(err));
+      }
+    }
+    const summary = "Selesai. Berhasil menyimpan " + saved + " catatan." +
+      (fails.length ? " Gagal " + fails.length + " — " + fails.join(" | ") : "");
+    const hasError = fails.length > 0 && saved === 0;
+    resetPengImport();
+    setMsg("px-msg", summary, hasError);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function resetPengImport() {
+  pengImportRows = [];
+  $("px-file").value = "";
+  $("px-all").checked = true;
+  $("px-tbody").innerHTML = "";
+  $("px-preview-wrap").hidden = true;
+  setMsg("px-msg", "");
 }
 
 // -------------------------------------------------------------------------
