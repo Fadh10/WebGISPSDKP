@@ -6,9 +6,9 @@
 // (dijamin RLS di database).
 // =========================================================================
 
-import * as db from "./db.js?v=5";
-import * as map from "./map.js?v=5";
-import { escapeHtml, friendlyError } from "./util.js?v=5";
+import * as db from "./db.js?v=6";
+import * as map from "./map.js?v=6";
+import { escapeHtml, friendlyError } from "./util.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 let areas = [];          // daftar area (cache lokal admin)
@@ -105,6 +105,19 @@ function wireAreaForm() {
     } catch (e) { /* belum JSON valid */ }
   });
 
+  // Bujur (X) & Lintang (Y) -> pratinjau titik secara langsung
+  const updatePointPreview = () => {
+    const lon = parseCoord($("a-bujur").value);
+    const lat = parseCoord($("a-lintang").value);
+    if (lon !== null && lat !== null &&
+        lon >= -180 && lon <= 180 && lat >= -90 && lat <= 90) {
+      map.showPreview({ type: "Point", coordinates: [lon, lat] });
+      setMsg("area-msg", "", false);
+    }
+  };
+  $("a-bujur").addEventListener("input", updatePointPreview);
+  $("a-lintang").addEventListener("input", updatePointPreview);
+
   $("area-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     setMsg("area-msg", "");
@@ -113,11 +126,34 @@ function wireAreaForm() {
     const bidang = $("a-bidang").value;
     if (!nama) { setMsg("area-msg", "Nama area wajib diisi.", true); return; }
     if (!["SDK", "SDP"].includes(bidang)) { setMsg("area-msg", "Pilih bidang SDK atau SDP.", true); return; }
-    let geom;
-    try { geom = JSON.parse($("a-geo").value); }
-    catch (e) { setMsg("area-msg", "Geometri (GeoJSON) wajib dan harus berupa JSON valid.", true); return; }
-    const v = validateGeometry(geom);
-    if (!v.ok) { setMsg("area-msg", "Geometri tidak valid: " + v.error, true); return; }
+    // Geometri: utamakan Bujur (X) & Lintang (Y) -> Point;
+    // GeoJSON pada bagian lanjutan tetap didukung (Polygon/LineString).
+    const bujurRaw = $("a-bujur").value.trim();
+    const lintangRaw = $("a-lintang").value.trim();
+    let geom = null;
+    if (bujurRaw || lintangRaw) {
+      if (!bujurRaw || !lintangRaw) {
+        setMsg("area-msg", "Bujur (X) dan Lintang (Y) harus diisi bersamaan.", true); return;
+      }
+      const lon = parseCoord(bujurRaw);
+      const lat = parseCoord(lintangRaw);
+      if (lon === null || lon < -180 || lon > 180) {
+        setMsg("area-msg", "Bujur (X) harus angka antara -180 dan 180.", true); return;
+      }
+      if (lat === null || lat < -90 || lat > 90) {
+        setMsg("area-msg", "Lintang (Y) harus angka antara -90 dan 90.", true); return;
+      }
+      geom = { type: "Point", coordinates: [lon, lat] };
+    } else {
+      const geoText = $("a-geo").value.trim();
+      if (!geoText) {
+        setMsg("area-msg", "Isi Bujur (X) & Lintang (Y), atau GeoJSON pada bagian lanjutan.", true); return;
+      }
+      try { geom = parseGeoJSON(geoText); }
+      catch (e) { setMsg("area-msg", "GeoJSON tidak valid.", true); return; }
+      const v = validateGeometry(geom);
+      if (!v.ok) { setMsg("area-msg", "Geometri tidak valid: " + v.error, true); return; }
+    }
 
     const payload = {
       nama,
@@ -204,7 +240,16 @@ function editArea(a) {
   $("a-provinsi").value = a.provinsi || "";
   $("a-wilayah").value = a.wilayah || "";
   $("a-statuspm").value = a.status_pm || "";
-  $("a-geo").value = JSON.stringify(a.geom, null, 2);
+  // Isi Bujur/Lintang untuk Point; untuk Polygon/LineString isi GeoJSON
+  if (a.geom && a.geom.type === "Point") {
+    $("a-bujur").value = a.geom.coordinates[0];
+    $("a-lintang").value = a.geom.coordinates[1];
+    $("a-geo").value = "";
+  } else {
+    $("a-bujur").value = "";
+    $("a-lintang").value = "";
+    $("a-geo").value = JSON.stringify(a.geom, null, 2);
+  }
   map.showPreview(a.geom);
   setMsg("area-msg", "Mode edit: " + a.nama, false);
   $("area-form").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -227,7 +272,11 @@ function resetAreaForm() {
   editingId = null;
   $("a-id").value = "";
   $("area-form").reset();
+  $("a-bujur").value = "";
+  $("a-lintang").value = "";
   $("a-geo").value = "";
+  const adv = document.querySelector("details.advanced");
+  if (adv) adv.open = false;
   map.showPreview(null);
   setMsg("area-msg", "");
 }
@@ -256,16 +305,16 @@ function downloadTemplate() {
     return;
   }
   const header = ["nama", "pelaku_usaha", "bidang", "jenis", "kategori",
-                  "provinsi", "wilayah", "status_pm", "geom"];
+                  "provinsi", "wilayah", "status_pm", "bujur", "lintang"];
   const sample = [
     "[contoh] KKPRL Contoh (Lamongan)", "PT Contoh Bahari", "SDK",
     "Kawasan Budidaya Laut", "Kawasan", "Jawa Timur", "Lamongan", "PMDN",
-    '{"type":"Polygon","coordinates":[[[112.40,-6.92],[112.45,-6.92],[112.45,-6.96],[112.40,-6.96],[112.40,-6.92]]]}'
+    "112.4000", "-6.9200"
   ];
   const ws = XLSX.utils.aoa_to_sheet([header, sample]);
   ws["!cols"] = [
     { wch: 42 }, { wch: 22 }, { wch: 8 }, { wch: 26 }, { wch: 14 },
-    { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 90 }
+    { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }
   ];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Area");
@@ -304,6 +353,10 @@ const IMPORT_FIELD_BY_KEY = {
   bidang: "bidang", jenis: "jenis", kategori: "kategori",
   provinsi: "provinsi", wilayah: "wilayah",
   statuspm: "status_pm", statuspenanamanmodal: "status_pm",
+  // Bujur (X) = longitude, Lintang (Y) = latitude — format utama
+  bujur: "bujur", bujurx: "bujur", x: "bujur", longitude: "bujur", lon: "bujur",
+  lintang: "lintang", lintangy: "lintang", y: "lintang", latitude: "lintang", lat: "lintang",
+  // Kompatibilitas: kolom GeoJSON lama (opsional)
   geom: "geom", geojson: "geom", geometri: "geom", geometry: "geom"
 };
 
@@ -344,10 +397,22 @@ function validateImportRow(m, index, seenNames, existingNames) {
   if (bidang !== "SDK" && bidang !== "SDP") errors.push("bidang harus SDK/SDP");
 
   let geom = null;
+  const bujurRaw = m.bujur != null ? String(m.bujur).trim() : "";
+  const lintangRaw = m.lintang != null ? String(m.lintang).trim() : "";
   const geomText = String(m.geom || "").trim();
-  if (!geomText) {
-    errors.push("geom wajib diisi (GeoJSON)");
-  } else {
+  if (bujurRaw || lintangRaw) {
+    // Format utama: Bujur (X) & Lintang (Y) -> Point
+    if (!bujurRaw || !lintangRaw) {
+      errors.push("bujur (X) & lintang (Y) harus diisi bersamaan");
+    } else {
+      const lon = parseCoord(bujurRaw);
+      const lat = parseCoord(lintangRaw);
+      if (lon === null || lon < -180 || lon > 180) errors.push("bujur (X) harus -180 s.d. 180");
+      else if (lat === null || lat < -90 || lat > 90) errors.push("lintang (Y) harus -90 s.d. 90");
+      else geom = { type: "Point", coordinates: [lon, lat] };
+    }
+  } else if (geomText) {
+    // Kompatibilitas: kolom geom GeoJSON lama (opsional)
     try {
       const parsed = parseGeoJSON(geomText);
       const v = validateGeometry(parsed);
@@ -356,6 +421,8 @@ function validateImportRow(m, index, seenNames, existingNames) {
     } catch (err) {
       errors.push("geom bukan JSON valid");
     }
+  } else {
+    errors.push("bujur (X) & lintang (Y) wajib diisi");
   }
 
   return {
@@ -391,7 +458,11 @@ function renderImportPreview() {
       "<td>" + escapeHtml(r.data.nama || "(kosong)") + "</td>" +
       "<td>" + escapeHtml(r.data.bidang || "-") + "</td>" +
       "<td>" + escapeHtml(r.data.wilayah || "-") + "</td>" +
-      "<td>" + escapeHtml(r.geom ? r.geom.type : "-") + "</td>" +
+      "<td>" + escapeHtml(r.geom
+        ? (r.geom.type === "Point"
+            ? "Point (" + r.geom.coordinates.join(", ") + ")"
+            : r.geom.type)
+        : "-") + "</td>" +
       "<td>" + status + "</td></tr>";
   }).join("");
 
@@ -521,6 +592,15 @@ function coordsHaveNumbers(c) {
   // koordinat GeoJSON: Point=[lon,lat]; lainnya bersarang array
   if (typeof c[0] === "number") return c.length >= 2 && typeof c[1] === "number";
   return Array.isArray(c[0]) && coordsHaveNumbers(c[0]);
+}
+
+// Parse angka koordinat: mendukung koma ("112,40") maupun titik ("112.40").
+// Mengembalikan null bila bukan angka yang valid.
+function parseCoord(v) {
+  const s = String(v == null ? "" : v).trim().replace(",", ".");
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
 }
 
 function setMsg(id, msg, isError = false) {

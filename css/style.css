@@ -263,6 +263,13 @@ body {
 }
 
 /* ---------- Import Excel ---------- */
+details.advanced { margin-top: 4px; }
+details.advanced summary {
+  cursor: pointer; font-size: 13px; color: #55607a;
+  padding: 6px 0; user-select: none;
+}
+details.advanced summary:hover { color: #102b46; }
+details.advanced .field { margin-top: 8px; }
 .hint { font-size: 13px; color: #55607a; margin: 6px 0 12px; line-height: 1.55; }
 label.btn { cursor: pointer; }
 .import-tools {

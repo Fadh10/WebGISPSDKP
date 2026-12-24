@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="./css/style.css?v=5">
+  <link rel="stylesheet" href="./css/style.css?v=6">
 </head>
 <body>
   <a class="skip-link" href="#area-form">Lewati ke form</a>
@@ -89,14 +89,25 @@
             <label for="a-statuspm">Status penanaman modal</label>
             <input id="a-statuspm" type="text" placeholder="PMA / PMDN">
           </div>
-          <div class="field field-full">
-            <label for="a-file">Unggah file GeoJSON (Polygon / LineString / Point)</label>
-            <input id="a-file" type="file" accept=".json,.geojson,application/geo+json,application/json">
+          <div class="field">
+            <label for="a-bujur">Bujur (X) *</label>
+            <input id="a-bujur" type="text" inputmode="decimal" placeholder="contoh: 112.7500" autocomplete="off">
           </div>
-          <div class="field field-full">
-            <label for="a-geo">Geometri GeoJSON</label>
-            <textarea id="a-geo" rows="5" placeholder='{"type":"Polygon","coordinates":[[[...]]]}'></textarea>
+          <div class="field">
+            <label for="a-lintang">Lintang (Y) *</label>
+            <input id="a-lintang" type="text" inputmode="decimal" placeholder="contoh: -7.2000" autocomplete="off">
           </div>
+          <details class="advanced field-full">
+            <summary>GeoJSON lanjutan (opsional — untuk Polygon / LineString)</summary>
+            <div class="field field-full">
+              <label for="a-file">Unggah file GeoJSON</label>
+              <input id="a-file" type="file" accept=".json,.geojson,application/geo+json,application/json">
+            </div>
+            <div class="field field-full">
+              <label for="a-geo">atau tempel GeoJSON</label>
+              <textarea id="a-geo" rows="5" placeholder='{"type":"Polygon","coordinates":[[[...]]]}'></textarea>
+            </div>
+          </details>
           <div class="field field-full">
             <label>Pratinjau</label>
             <div id="map-preview" class="mini-map" aria-label="Pratinjau peta geometri"></div>
@@ -190,6 +201,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module" src="./js/admin.js?v=5"></script>
+  <script type="module" src="./js/admin.js?v=6"></script>
 </body>
 </html>

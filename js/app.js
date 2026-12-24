@@ -4,16 +4,16 @@
 // render peta, detail, mode offline, instalasi PWA, dan service worker.
 // =========================================================================
 
-// Catatan "?v=5": cache-busting agar file lama yang tersangkut di cache
+// Catatan "?v=6": cache-busting agar file lama yang tersangkut di cache
 // browser/service worker/perantara tidak pernah dipakai (URL baru = cache miss).
-import * as db from "./db.js?v=5";
-import * as map from "./map.js?v=5";
-import { exportCSV } from "./export.js?v=5";
+import * as db from "./db.js?v=6";
+import * as map from "./map.js?v=6";
+import { exportCSV } from "./export.js?v=6";
 import {
   escapeHtml, statusMeta, formatTanggal, formatWaktu,
   computeStatus, friendlyError
-} from "./util.js?v=5";
-import { INSTANSI, SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=5";
+} from "./util.js?v=6";
+import { INSTANSI, SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=6";
 
 // -------------------------------------------------------------------------
 // STATE

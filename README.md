@@ -91,11 +91,14 @@ git push origin main
 ### H. Cara menambah data lewat halaman admin
 1. Buka `https://<USERNAME>.github.io/<NAMA-REPO>/admin.html`.
 2. Login dengan user admin.
-3. **Tambah area**: isi form, lalu unggah file `.geojson` (Polygon/LineString/Point)
-   atau tempel GeoJSON ke textarea → lihat pratinjau di peta kecil → **Simpan area**.
-4. **Catat pengawasan**: pilih area, tahun, tanggal, petugas, catatan → **Simpan pengawasan**
+3. **Tambah area**: isi **Bujur (X)** & **Lintang (Y)** (format titik koordinat,
+   mis. `112.7500` / `-7.2000`) → pratinjau muncul di peta kecil → **Simpan area**.
+   *GeoJSON (Polygon/LineString) tetap tersedia di bagian "GeoJSON lanjutan".*
+4. **Import Excel**: klik **Unduh template** → isi kolom `bujur` & `lintang` di Excel
+   → unggah kembali → tinjau pratinjau (hijau/merah) → **Simpan baris terpilih**.
+5. **Catat pengawasan**: pilih area, tahun, tanggal, petugas, catatan → **Simpan pengawasan**
    (satu area hanya boleh satu catatan per tahun; duplikat akan diberi peringatan).
-5. **Edit/Hapus**: lewat daftar area (hapus meminta konfirmasi).
+6. **Edit/Hapus**: lewat daftar area (hapus meminta konfirmasi).
 
 ---
 
