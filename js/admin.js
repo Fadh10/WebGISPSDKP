@@ -6,9 +6,9 @@
 // (dijamin RLS di database).
 // =========================================================================
 
-import * as db from "./db.js?v=7";
-import * as map from "./map.js?v=7";
-import { escapeHtml, friendlyError } from "./util.js?v=7";
+import * as db from "./db.js?v=8";
+import * as map from "./map.js?v=8";
+import { escapeHtml, friendlyError } from "./util.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 let areas = [];          // daftar area (cache lokal admin)
@@ -136,13 +136,17 @@ function wireAreaForm() {
       if (!bujurRaw || !lintangRaw) {
         setMsg("area-msg", "Bujur (X) dan Lintang (Y) harus diisi bersamaan.", true); return;
       }
-      const lon = parseCoord(bujurRaw);
-      const lat = parseCoord(lintangRaw);
+      let lon = parseCoord(bujurRaw);
+      let lat = parseCoord(lintangRaw);
+      if (lon !== null && lat !== null &&
+          Math.abs(lat) > 90 && Math.abs(lat) <= 180 && Math.abs(lon) <= 90) {
+        const tmp = lon; lon = lat; lat = tmp;   // kolom tertukar -> tukar otomatis
+      }
       if (lon === null || lon < -180 || lon > 180) {
-        setMsg("area-msg", "Bujur (X) harus angka antara -180 dan 180.", true); return;
+        setMsg("area-msg", 'Bujur (X) "' + bujurRaw + '" tidak valid — harus angka antara -180 dan 180 (pakai titik, mis. 112.75).', true); return;
       }
       if (lat === null || lat < -90 || lat > 90) {
-        setMsg("area-msg", "Lintang (Y) harus angka antara -90 dan 90.", true); return;
+        setMsg("area-msg", 'Lintang (Y) "' + lintangRaw + '" tidak valid — harus angka antara -90 dan 90. Periksa: kolom tertukar? pemisah desimal salah (titik, mis. -7.20)? sel jadi tanggal?', true); return;
       }
       geom = { type: "Point", coordinates: [lon, lat] };
     } else {
@@ -406,11 +410,30 @@ function validateImportRow(m, index, seenNames, existingNames) {
     if (!bujurRaw || !lintangRaw) {
       errors.push("bujur (X) & lintang (Y) harus diisi bersamaan");
     } else {
-      const lon = parseCoord(bujurRaw);
-      const lat = parseCoord(lintangRaw);
-      if (lon === null || lon < -180 || lon > 180) errors.push("bujur (X) harus -180 s.d. 180");
-      else if (lat === null || lat < -90 || lat > 90) errors.push("lintang (Y) harus -90 s.d. 90");
-      else geom = { type: "Point", coordinates: [lon, lat] };
+      let lon = parseCoord(bujurRaw);
+      let lat = parseCoord(lintangRaw);
+      // Deteksi kolom tertukar: lintang mustahil >90 tapi masih rentang bujur
+      let swapped = false;
+      if (lon !== null && lat !== null &&
+          Math.abs(lat) > 90 && Math.abs(lat) <= 180 && Math.abs(lon) <= 90) {
+        const tmp = lon; lon = lat; lat = tmp; swapped = true;
+      }
+      if (lon === null || lon < -180 || lon > 180) {
+        errors.push('bujur (X) "' + bujurRaw + '" tidak valid — harus angka -180 s.d. 180 (pakai titik, mis. 112.75)');
+      } else if (lat === null || lat < -90 || lat > 90) {
+        let hint = "harus angka -90 s.d. 90";
+        if (lat !== null && Math.abs(lat) > 90) {
+          hint += (Math.abs(lat) <= 180 && Math.abs(lon) <= 90)
+            ? " — kemungkinan kolom bujur & lintang tertukar"
+            : " — periksa pemisah desimal (titik, mis. -7.20) & pastikan sel berisi angka, bukan tanggal/teks";
+        } else {
+          hint += " — periksa isi sel: harus angka (bukan teks atau tanggal)";
+        }
+        errors.push('lintang (Y) "' + lintangRaw + '" ' + hint);
+      } else {
+        if (swapped) warnings.push("kolom bujur & lintang tertukar — sudah ditukar otomatis");
+        geom = { type: "Point", coordinates: [lon, lat] };
+      }
     }
   } else if (geomText) {
     // Kompatibilitas: kolom geom GeoJSON lama (opsional)
@@ -824,10 +847,20 @@ function coordsHaveNumbers(c) {
 // Parse angka koordinat: mendukung koma ("112,40") maupun titik ("112.40").
 // Mengembalikan null bila bukan angka yang valid.
 function parseCoord(v) {
-  const s = String(v == null ? "" : v).trim().replace(",", ".");
+  let s = String(v == null ? "" : v)
+    .replace(/\u2212/g, "-")            // minus unicode (−)
+    .replace(/[\u00A0\u202F]/g, " ")    // spasi tidak terputus
+    .trim();
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) {             // format akuntansi Excel: (7.2) = -7.2
+    neg = true;
+    s = s.slice(1, -1).trim();
+  }
+  s = s.replace(",", ".");              // pemisah desimal koma ("112,40")
   if (!s) return null;
   const n = Number(s);
-  return Number.isFinite(n) ? n : null;
+  if (!Number.isFinite(n)) return null;
+  return neg ? -Math.abs(n) : n;
 }
 
 function setMsg(id, msg, isError = false) {
